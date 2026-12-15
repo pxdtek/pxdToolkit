@@ -68,6 +68,11 @@ internal static class SelfTest
             Check("watcher fires on change", await Task.WhenAny(fired.Task, Task.Delay(3000)) == fired.Task);
         }
 
+        // pxd App Standard rule 7: Send feedback draws its window and sends a ticket to a stand-in desk, never the real one.
+        var feedback = Feedback.SelfTest(Dir!);
+        Line("send feedback: " + feedback.Detail);
+        Check("send feedback: window drawn, ticket sent to a stand-in desk", feedback.Ok);
+
         Check("tray icon back on", pxdStandard.pxdLink.TrayIconVisible("pxdAudioSwitcher"));
 
         using var kit = new Toolkit();

@@ -16,6 +16,7 @@ One app for all the pxd apps. pxd Toolkit lists every pxd app on GitHub, install
 - **.NET check.** If an app needs a .NET runtime you don't have, the toolkit says so and can install it with winget.
 - **Start menu shortcuts** in *Start → pxd Toolkit* for each app (optional).
 - **New apps show up by themselves.** The app list is `catalog.json` in this repo, which the toolkit reads at every check.
+- **Send feedback** from Settings or the tray menu: report a problem, ask a question or suggest an idea without leaving the app. You get a ticket number and a page to follow it, plus an answer by email if you leave an address. Diagnostic info (app version, system, and the toolkit's settings with the apps it has installed) is included only if you leave it ticked, and you can read it first.
 - **Updates itself** when a new pxd Toolkit release is out.
 
 ## Apps

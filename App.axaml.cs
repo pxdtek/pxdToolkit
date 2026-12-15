@@ -244,6 +244,9 @@ public partial class App : Application
         var check = new NativeMenuItem(_kit.Checking ? "Checking for updates…" : "Check for updates") { IsEnabled = !_kit.Checking };
         check.Click += (_, _) => _ = CheckAsync(auto: false);
         menu.Add(check);
+        var feedback = new NativeMenuItem("Send feedback…");
+        feedback.Click += (_, _) => Feedback.Show(_window);
+        menu.Add(feedback);
         var quit = new NativeMenuItem("Quit");
         quit.Click += (_, _) => Quit();
         menu.Add(quit);
