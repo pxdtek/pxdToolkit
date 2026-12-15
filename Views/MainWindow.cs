@@ -604,6 +604,11 @@ public sealed class MainWindow : Window
             new TextBlock { Text = "Install folder", Margin = new Thickness(0, 6, 0, 0) },
             folderRow,
             new TextBlock { Text = "New apps go into their own folder in here. Apps that are already installed stay where they are.", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap }));
+        var feedback = Btn("Send feedback", () => Feedback.Show(this));
+        feedback.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.Children.Add(Section("FEEDBACK AND SUPPORT",
+            new TextBlock { Text = "Report a problem, ask a question or suggest an idea. You get a ticket to follow, and an answer by email if you leave one.", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap },
+            feedback));
         panel.Children.Add(Section("ABOUT",
             new TextBlock { Text = $"pxd Toolkit v{Versions.Show(Versions.Current)} · settings in {Paths.Data}", Foreground = Muted, TextWrapping = TextWrapping.Wrap },
             Link("pxd Toolkit on GitHub", () => Toolkit.OpenUrl("https://github.com/pxdtek/pxdToolkit"))));
