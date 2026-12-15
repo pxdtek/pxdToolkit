@@ -5,6 +5,7 @@
 // - The answer is a ticket number and a link to the ticket's page, where they read answers and write back; both are
 //   remembered in feedback.json in pxdChrome.DataDir (with a random install id that groups one install's tickets).
 // - PXD_FEEDBACK_URL overrides where tickets go (tests). Needs pxdChrome.Configure first, and pxdStandard.cs.
+// - Its JSON is source-generated (pxdFeedbackJson), so it also works in a native AOT build (Image Viewer).
 // Canonical copy: lives in github.com/pxdtek/pxdToolkit docs/standard; apps copy it unchanged.
 
 using System.Net.Http.Json;
@@ -54,7 +55,7 @@ public static class pxdFeedback
     {
         try
         {
-            if (File.Exists(SavedFile) && JsonSerializer.Deserialize<Saved>(File.ReadAllText(SavedFile)) is { } s) return s;
+            if (File.Exists(SavedFile) && JsonSerializer.Deserialize(File.ReadAllText(SavedFile), pxdFeedbackJson.Default.Saved) is { } s) return s;
         }
         catch { /* damaged: start again */ }
         return new Saved();
@@ -65,7 +66,7 @@ public static class pxdFeedback
         try
         {
             Directory.CreateDirectory(pxdChrome.DataDir);
-            File.WriteAllText(SavedFile, JsonSerializer.Serialize(s, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(SavedFile, JsonSerializer.Serialize(s, pxdFeedbackJson.Indented.Saved));
         }
         catch { /* not being able to remember a ticket mustn't lose it */ }
     }
@@ -130,25 +131,30 @@ public static class pxdFeedback
     // ── sending ──
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
-    private sealed record Answer([property: JsonPropertyName("number")] int Number, [property: JsonPropertyName("link")] string? Link, [property: JsonPropertyName("error")] string? Error);
+    internal sealed record Answer([property: JsonPropertyName("number")] int Number, [property: JsonPropertyName("link")] string? Link, [property: JsonPropertyName("error")] string? Error);
+
+    internal sealed record Body(
+        [property: JsonPropertyName("app")] string App, [property: JsonPropertyName("appVersion")] string AppVersion,
+        [property: JsonPropertyName("os")] string Os, [property: JsonPropertyName("kind")] string Kind,
+        [property: JsonPropertyName("subject")] string Subject, [property: JsonPropertyName("message")] string Message,
+        [property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("email")] string Email,
+        [property: JsonPropertyName("diagnostics")] string Diagnostics, [property: JsonPropertyName("install")] string Install);
 
     /// <summary>Opens the ticket. Throws InvalidOperationException with a reason to show the person when it doesn't go.</summary>
     public static async Task<Sent> SendAsync(Request r, CancellationToken ct = default)
     {
         using var msg = new HttpRequestMessage(HttpMethod.Post, Endpoint)
         {
-            Content = JsonContent.Create(new
-            {
-                app = r.App, appVersion = r.AppVersion, os = r.Os, kind = r.Kind, subject = r.Subject, message = r.Message,
-                name = r.Name, email = r.Email, diagnostics = r.Diagnostics, install = r.Install,
-            }),
+            Content = JsonContent.Create(
+                new Body(r.App, r.AppVersion, r.Os, r.Kind, r.Subject, r.Message, r.Name, r.Email, r.Diagnostics, r.Install),
+                pxdFeedbackJson.Default.Body),
         };
         // X-Pax: the site's guard for every change; X-Pxd-App: from an app, not the web form.
         msg.Headers.Add("X-Pax", "1");
         msg.Headers.Add("X-Pxd-App", "1");
         msg.Headers.UserAgent.ParseAdd($"pxdFeedback/1 ({r.App.Replace(' ', '-')}/{r.AppVersion})");
         HttpResponseMessage res;
-        try { res = await Http.SendAsync(msg, ct); }
+        try { res = await Http.SendAsync(msg, ct).ConfigureAwait(false); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             throw new InvalidOperationException("Couldn't reach pxd support. Check your internet connection and try again.");
@@ -156,7 +162,7 @@ public static class pxdFeedback
         using (res)
         {
             Answer? a = null;
-            try { a = await res.Content.ReadFromJsonAsync<Answer>(ct); } catch { /* not JSON */ }
+            try { a = await res.Content.ReadFromJsonAsync(pxdFeedbackJson.Default.Answer, ct).ConfigureAwait(false); } catch { /* not JSON */ }
             if (!res.IsSuccessStatusCode || a is null || a.Number <= 0)
                 throw new InvalidOperationException(a?.Error ?? $"pxd support didn't take it ({(int)res.StatusCode}). Try again in a little while.");
             var link = a.Link ?? "";
@@ -357,4 +363,14 @@ public static class pxdFeedback
         try { await w.Launcher.LaunchUriAsync(uri); }
         catch { /* no browser: the link is on screen to copy */ }
     }
+}
+
+/// <summary>pxdFeedback's JSON, generated at build time so it works without reflection (native AOT, trimming).</summary>
+[JsonSerializable(typeof(pxdFeedback.Saved))]
+[JsonSerializable(typeof(pxdFeedback.Answer))]
+[JsonSerializable(typeof(pxdFeedback.Body))]
+internal sealed partial class pxdFeedbackJson : JsonSerializerContext
+{
+    private static pxdFeedbackJson? _indented;
+    public static pxdFeedbackJson Indented => _indented ??= new pxdFeedbackJson(new JsonSerializerOptions { WriteIndented = true });
 }
